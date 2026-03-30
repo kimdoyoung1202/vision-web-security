@@ -1,0 +1,1522 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}정책 현황{% endblock %}
+{% block page_subtitle %}정책 검색/조회 및 삭제{% endblock %}
+
+{% block page_actions %}
+  <a class="btn btn-policy-add" href="{% url 'policy:add' %}">정책 추가</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .policy-page{
+    height: calc(100vh - 64px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .policy-fluid{
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 18px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .policy-fluid .card{
+    margin: 0 !important;
+    border: 1px solid #e7ebf3;
+    box-shadow: 0 4px 18px rgba(67, 89, 113, 0.06);
+    border-radius: 16px;
+  }
+
+  .filter-card .card-body{
+    padding: 14px 14px 12px;
+  }
+
+  .list-card .card-body{
+    padding: 8px 12px;
+  }
+
+  .btn-policy-add{
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border: none;
+    color: #fff;
+    font-weight: 800;
+    border-radius: 10px;
+    padding: .52rem 1rem;
+    box-shadow: 0 8px 18px rgba(105, 108, 255, .20);
+    transition: all .15s ease;
+  }
+
+  .btn-policy-add:hover{
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(105, 108, 255, .26);
+  }
+
+  .filter-card .nav{
+    margin-bottom: 14px !important;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filter-card .nav-pills .nav-link{
+    padding: .45rem .95rem;
+    border-radius: 11px;
+    font-weight: 800;
+    font-size: .88rem;
+    color: #5f6b7a;
+    background: #f5f6fb;
+    border: 1px solid #e0e5f0;
+    transition: all .15s ease;
+  }
+
+  .filter-card .nav-pills .nav-link:hover{
+    color: #696cff;
+    background: #eff1ff;
+    border-color: #ccd4ff;
+  }
+
+  .filter-card .nav-pills .nav-link.active{
+    color: #fff;
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border-color: #696cff;
+    box-shadow: 0 8px 16px rgba(105, 108, 255, .18);
+  }
+
+  .filter-card .form-label{
+    margin-bottom: 5px;
+    font-weight: 800;
+    font-size: .80rem;
+    line-height: 1.1;
+    color: #566a7f;
+  }
+
+  .filter-card .form-control,
+  .filter-card .form-select{
+    height: 38px;
+    padding: .38rem .72rem;
+    border-radius: 10px;
+    border: 1px solid #d8e0ec;
+    background: #fff;
+    font-size: .88rem;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .filter-card .form-control:focus,
+  .filter-card .form-select:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .filter-grid{
+    display: grid;
+    grid-template-columns: 1.05fr 2.9fr 1fr 1fr 1fr 4.15fr auto;
+    gap: 12px;
+    align-items: end;
+  }
+
+  .fg-item{
+    min-width: 0;
+  }
+
+  .date-range-wrap{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .range-sep{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #8a97a8;
+    font-weight: 800;
+    font-size: .9rem;
+    line-height: 1;
+  }
+
+  .dt-wrap{
+    position: relative;
+    min-width: 0;
+  }
+
+  .dt-display{
+    cursor: pointer;
+    padding-right: 38px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%) !important;
+  }
+
+  .dt-display[readonly]{
+    color: #566a7f;
+  }
+
+  .dt-wrap::after{
+    content: "🗓";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    opacity: .72;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .dt-panel{
+    position: fixed;
+    width: 280px;
+    background: #fff;
+    border: 1px solid #e6eaf2;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(67, 89, 113, 0.18);
+    padding: 12px;
+    z-index: 2000;
+    display: none;
+  }
+
+  .dt-panel.show{
+    display: block;
+  }
+
+  .dt-panel-head{
+    font-size: .9rem;
+    font-weight: 800;
+    color: #566a7f;
+    margin-bottom: 10px;
+  }
+
+  .dt-panel .dt-date{
+    width: 100%;
+    height: 38px;
+    border: 1px solid #d8e0ec;
+    border-radius: 10px;
+    padding: .38rem .72rem;
+    font-size: .88rem;
+    outline: none;
+  }
+
+  .dt-panel .dt-date:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .dt-time-row{
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .dt-time-row select{
+    height: 38px;
+    border: 1px solid #d8e0ec;
+    border-radius: 10px;
+    padding: .38rem .6rem;
+    font-size: .88rem;
+    background: #fff;
+    outline: none;
+  }
+
+  .dt-time-row select:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .dt-colon{
+    text-align: center;
+    font-weight: 800;
+    color: #8592a3;
+  }
+
+  .dt-panel-actions{
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .dt-panel-actions-left,
+  .dt-panel-actions-right{
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-dt{
+    height: 34px;
+    padding: 0 .8rem;
+    border-radius: 10px;
+    border: 1px solid #d6dcea;
+    background: #fff;
+    color: #5f6b7a;
+    font-weight: 800;
+    font-size: .82rem;
+    transition: all .15s ease;
+  }
+
+  .btn-dt:hover{
+    background: #f5f7ff;
+    color: #4f5fd7;
+    border-color: #c9d2f5;
+  }
+
+  .btn-dt-apply{
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border: none;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(105, 108, 255, .18);
+  }
+
+  .btn-dt-apply:hover{
+    color: #fff;
+  }
+
+  .filter-actions-col{
+    min-width: 166px;
+    display: flex;
+    align-items: end;
+    justify-content: flex-end;
+  }
+
+  .filter-actions{
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    align-items: center;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .filter-actions .btn{
+    height: 38px;
+    padding: .45rem .95rem;
+    border-radius: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    min-width: 76px;
+  }
+
+  .btn-filter-search{
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border: none;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(105, 108, 255, .18);
+    transition: all .15s ease;
+  }
+
+  .btn-filter-search:hover{
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(105, 108, 255, .24);
+  }
+
+  .btn-filter-reset{
+    border: 1px solid #d6dcea;
+    background: #f8f9fd;
+    color: #5f6b7a;
+    transition: all .15s ease;
+  }
+
+  .btn-filter-reset:hover{
+    background: #eef2ff;
+    color: #4f5fd7;
+    border-color: #c9d2f5;
+  }
+
+  .workspace{
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #tableCol, #detailCol{
+    height: 100%;
+    min-height: 0;
+  }
+
+  .workspace-card{
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-card .card-body{
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .listArea{
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail-scroll{
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail-title{
+    font-size: 1rem;
+    font-weight: 800;
+    color: #566a7f;
+  }
+
+  .detail-top-actions{
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-detail-edit,
+  .btn-detail-close,
+  .btn-detail-save,
+  .btn-detail-delete,
+  .btn-modal-cancel,
+  .btn-modal-save{
+    border-radius: 10px;
+    font-weight: 800;
+    transition: all .15s ease;
+    box-shadow: none;
+  }
+
+  .btn-detail-edit{
+    border: 1px solid #ccd4ff;
+    background: #f6f7ff;
+    color: #5d67f6;
+  }
+
+  .btn-detail-edit:hover{
+    background: #eef1ff;
+    border-color: #bfc9ff;
+    color: #4f5fd7;
+    transform: translateY(-1px);
+  }
+
+  .btn-detail-edit:disabled{
+    background: #f8f9fb;
+    border-color: #e7ebf3;
+    color: #b5bcc8;
+  }
+
+  .btn-detail-close{
+    border: 1px solid #d6dcea;
+    background: #f8f9fd;
+    color: #5f6b7a;
+  }
+
+  .btn-detail-close:hover{
+    background: #eef2ff;
+    border-color: #c9d2f5;
+    color: #4f5fd7;
+  }
+
+  .detail-scroll .small.text-muted{
+    color: #8592a3 !important;
+    font-size: .82rem;
+  }
+
+  .detail-scroll .table th{
+    color: #8592a3 !important;
+    font-weight: 800;
+    font-size: .84rem;
+    border-color: #edf1f7;
+    background: #fcfdff;
+  }
+
+  .detail-scroll .table td{
+    color: #566a7f;
+    font-weight: 600;
+    font-size: .89rem;
+    border-color: #edf1f7;
+  }
+
+  #dDescription{
+    flex: 1;
+    min-height: 120px;
+    resize: none;
+    overflow: auto;
+    border: 1px solid #d8e0ec;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+    color: #566a7f;
+    font-size: .9rem;
+    padding: .75rem .85rem;
+  }
+
+  #dDescription:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .detail-footer{
+    border-top: 1px solid #eef2f7;
+    padding-top: 12px;
+    margin-top: 12px;
+    flex: 0 0 auto;
+  }
+
+  .detail-footer .form-label{
+    margin-bottom: 5px;
+    font-weight: 800;
+    font-size: .80rem;
+    color: #566a7f;
+  }
+
+  .detail-footer .form-select{
+    height: 38px;
+    padding: .38rem .72rem;
+    border-radius: 10px;
+    border: 1px solid #d8e0ec;
+    background: #fff;
+    font-size: .88rem;
+  }
+
+  .detail-footer .form-select:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .btn-detail-save{
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border: none;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(105, 108, 255, .18);
+  }
+
+  .btn-detail-save:hover{
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(105, 108, 255, .24);
+  }
+
+  .btn-detail-save:disabled{
+    background: #cfd5ff;
+    color: #fff;
+    box-shadow: none;
+  }
+
+  .btn-detail-delete{
+    border: 1px solid #f1c6cf;
+    background: #fff5f7;
+    color: #d1435b;
+  }
+
+  .btn-detail-delete:hover{
+    background: #ffecef;
+    border-color: #eaa8b5;
+    color: #b92f47;
+    transform: translateY(-1px);
+  }
+
+  .btn-detail-delete:disabled{
+    background: #fbfbfc;
+    border-color: #eceef2;
+    color: #c4c9d1;
+  }
+
+  .cell-truncate{
+    max-width: 520px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cell-truncate-sm{
+    max-width: 240px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pm-backdrop{
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 25, 40, 0.35);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1055;
+    padding: 20px;
+  }
+
+  .pm-backdrop.show{
+    display: flex;
+  }
+
+  .pm-modal{
+    width: 100%;
+    max-width: 760px;
+    background: #fff;
+    border: 1px solid #e7ebf3;
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(67, 89, 113, 0.18);
+    overflow: hidden;
+  }
+
+  .pm-head{
+    padding: 15px 18px;
+    border-bottom: 1px solid #eef2f7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  }
+
+  .pm-title{
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #566a7f;
+  }
+
+  .pm-body{
+    padding: 16px 18px 10px;
+  }
+
+  .pm-foot{
+    padding: 12px 18px 16px;
+    border-top: 1px solid #eef2f7;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .pm-close-x{
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: #f8f9fd;
+    color: #697a8d;
+    font-size: 1.05rem;
+    line-height: 1;
+    transition: all .15s ease;
+  }
+
+  .pm-close-x:hover{
+    background: #eef2ff;
+    color: #4f5fd7;
+    border-color: #d7def7;
+  }
+
+  .pm-help{
+    font-size: .85rem;
+    color: #8592a3;
+    margin-bottom: 12px;
+  }
+
+  .pm-body .form-label{
+    margin-bottom: 5px;
+    font-weight: 800;
+    font-size: .80rem;
+    color: #566a7f;
+  }
+
+  .pm-body .form-control,
+  .pm-body .form-select,
+  .pm-body textarea{
+    border: 1px solid #d8e0ec;
+    border-radius: 10px;
+    font-size: .88rem;
+  }
+
+  .pm-body .form-control,
+  .pm-body .form-select{
+    height: 38px;
+    padding: .38rem .72rem;
+  }
+
+  .pm-body textarea{
+    padding: .7rem .8rem;
+    resize: vertical;
+    min-height: 120px;
+  }
+
+  .pm-body .form-control:focus,
+  .pm-body .form-select:focus,
+  .pm-body textarea:focus{
+    border-color: #7d8bff;
+    box-shadow: 0 0 0 .16rem rgba(105, 108, 255, .14);
+  }
+
+  .btn-modal-cancel{
+    border: 1px solid #d6dcea;
+    background: #f8f9fd;
+    color: #5f6b7a;
+  }
+
+  .btn-modal-cancel:hover{
+    background: #eef2ff;
+    border-color: #c9d2f5;
+    color: #4f5fd7;
+  }
+
+  .btn-modal-save{
+    background: linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+    border: none;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(105, 108, 255, .18);
+  }
+
+  .btn-modal-save:hover{
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(105, 108, 255, .24);
+  }
+
+  .btn-modal-save:disabled{
+    background: #cfd5ff;
+    color: #fff;
+    box-shadow: none;
+  }
+
+  @media (max-width: 1599.98px){
+    .filter-grid{
+      grid-template-columns: 1fr 2.6fr 1fr 1fr 1fr 3.45fr auto;
+    }
+  }
+
+  @media (max-width: 1399.98px){
+    .filter-grid{
+      grid-template-columns: 1fr 2.2fr 1fr 1fr 1fr 3fr auto;
+      gap: 10px;
+    }
+
+    .date-range-wrap{
+      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 1199.98px){
+    .filter-grid{
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-actions-col{
+      min-width: 0;
+      justify-content: flex-start;
+    }
+
+    .filter-actions{
+      justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 767.98px){
+    .filter-card .nav-pills .nav-link{
+      width: 100%;
+      text-align: center;
+    }
+
+    .filter-grid{
+      grid-template-columns: 1fr;
+    }
+
+    .filter-actions{
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .filter-actions .btn{
+      width: 100%;
+    }
+
+    .date-range-wrap{
+      grid-template-columns: 1fr;
+    }
+
+    .range-sep{
+      display: none;
+    }
+
+    .dt-panel{
+      width: calc(100vw - 32px);
+      left: 16px !important;
+      right: 16px !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="policy-page">
+  <div class="container-fluid policy-fluid container-p-y">
+
+    {% comment %} 상단 검색 필터 카드 {% endcomment %}
+    <div class="card filter-card">
+      <div class="card-body">
+
+        {% comment %} 정책 타입 탭 {% endcomment %}
+        <ul class="nav nav-pills">
+          <li class="nav-item">
+            <a class="nav-link {% if filters.policy_type == '' %}active{% endif %}"
+              href="{% url 'policy:list' %}?policy_type=">전체</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if filters.policy_type == 'DOMAIN' %}active{% endif %}"
+              href="{% url 'policy:list' %}?policy_type=DOMAIN">도메인</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if filters.policy_type == 'REGEX' %}active{% endif %}"
+              href="{% url 'policy:list' %}?policy_type=REGEX">정규표현식</a>
+          </li>
+        </ul>
+
+        {% comment %} 검색 폼 {% endcomment %}
+        <form method="get" id="filterForm">
+          <input type="hidden" name="policy_type" value="{{ filters.policy_type }}">
+
+          <div class="filter-grid">
+            <div class="fg-item">
+              <label class="form-label">정책 이름</label>
+              <input class="form-control" name="policy_name" value="{{ filters.policy_name }}" placeholder="입력 :">
+            </div>
+
+            <div class="fg-item">
+              <label class="form-label">정책 URL/표현식</label>
+              <input class="form-control" name="content" value="{{ filters.content }}" placeholder="입력 :">
+            </div>
+
+            <div class="fg-item">
+              <label class="form-label">정책 적용 여부</label>
+              <select class="form-select" name="is_active">
+                <option value="" {% if filters.is_active == "" %}selected{% endif %}>선택</option>
+                <option value="true" {% if filters.is_active == "true" %}selected{% endif %}>적용</option>
+                <option value="false" {% if filters.is_active == "false" %}selected{% endif %}>미적용</option>
+              </select>
+            </div>
+
+            <div class="fg-item">
+              <label class="form-label">처리 유형</label>
+              <select class="form-select" name="handling_type">
+                <option value="" {% if filters.handling_type == "" %}selected{% endif %}>선택</option>
+                <option value="block" {% if filters.handling_type == "block" %}selected{% endif %}>block</option>
+                <option value="log" {% if filters.handling_type == "log" %}selected{% endif %}>log</option>
+              </select>
+            </div>
+
+            <div class="fg-item">
+              <label class="form-label">정책 추가자 id</label>
+              <input class="form-control" name="create_by" value="{{ filters.create_by }}" placeholder="입력 :">
+            </div>
+
+            <div class="fg-item">
+              <label class="form-label">추가시간</label>
+              <div class="date-range-wrap">
+                <div class="dt-wrap">
+                  <input type="hidden" name="start_date" id="startDateValue" value="{{ filters.start_date }}">
+                  <input
+                    type="text"
+                    id="startDateDisplay"
+                    class="form-control dt-display"
+                    placeholder="시작 일시 선택"
+                    readonly
+                  >
+                </div>
+
+                <span class="range-sep">~</span>
+
+                <div class="dt-wrap">
+                  <input type="hidden" name="end_date" id="endDateValue" value="{{ filters.end_date }}">
+                  <input
+                    type="text"
+                    id="endDateDisplay"
+                    class="form-control dt-display"
+                    placeholder="종료 일시 선택"
+                    readonly
+                  >
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-actions-col">
+              <div class="filter-actions">
+                <button class="btn btn-filter-search" type="submit">검색</button>
+                <a class="btn btn-filter-reset" href="{% url 'policy:list' %}">초기화</a>
+              </div>
+            </div>
+          </div>
+        </form>
+
+      </div>
+    </div>
+
+    {% comment %} 목록 영역 + 상세 패널 영역 {% endcomment %}
+    <div class="row g-2 workspace">
+
+      {% comment %} 정책 목록 카드 {% endcomment %}
+      <div class="col-12" id="tableCol">
+        <div class="card list-card workspace-card">
+          <div class="card-body">
+            <div id="listArea">
+              {% include "policy/policy_list_partial.html" %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% comment %} 우측 상세 패널, 행 선택 시 표시 {% endcomment %}
+      <div class="col-4 d-none" id="detailCol">
+        <div class="card workspace-card">
+          <div class="card-body">
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="mb-0 detail-title">정책 상세</h6>
+              <div class="detail-top-actions">
+                <button type="button" class="btn btn-sm btn-detail-edit" id="detailEditBtn" disabled>수정</button>
+                <button type="button" class="btn btn-sm btn-detail-close" id="detailCloseBtn">닫기</button>
+              </div>
+            </div>
+
+            <hr class="my-2">
+
+            <div class="detail-scroll">
+              <div class="small text-muted fw-bold mb-2">
+                선택한 정책 1건의 상세정보가 표시됩니다
+              </div>
+
+              <div class="table-responsive" style="flex:0 0 auto;">
+                <table class="table table-sm align-middle mb-2">
+                  <tbody>
+                    <tr><th class="text-muted" style="width:120px;">정책 타입</th><td id="dPolicyType">-</td></tr>
+                    <tr><th class="text-muted">정책 이름</th><td id="dPolicyName">-</td></tr>
+                    <tr><th class="text-muted">URL/패턴</th><td id="dContent">-</td></tr>
+                    <tr><th class="text-muted">추가자</th><td id="dCreateBy">-</td></tr>
+                    <tr><th class="text-muted">추가 시간</th><td id="dCreateAt">-</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mt-1" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+                <div class="form-label fw-bold mb-1">정책 설명</div>
+                <textarea class="form-control" id="dDescription" readonly></textarea>
+              </div>
+            </div>
+
+            {% comment %} 상세 패널 내 빠른 수정/삭제 폼 {% endcomment %}
+            <div class="detail-footer">
+              <form method="post" id="detailUpdateForm">
+                {% csrf_token %}
+                <input type="hidden" name="next" id="detailNext" value="{{ request.get_full_path }}">
+
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label fw-bold mb-1">정책 적용 여부</label>
+                    <select class="form-select" name="is_active" id="dIsActive">
+                      <option value="true">적용</option>
+                      <option value="false">미적용</option>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label fw-bold mb-1">처리 유형</label>
+                    <select class="form-select" name="handling_type" id="dHandlingType">
+                      <option value="block">block</option>
+                      <option value="log">log</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                  <button type="submit" class="btn btn-detail-save w-50" id="btnSave" disabled>저장</button>
+                  <button type="button" class="btn btn-detail-delete w-50" id="btnDelete" disabled>삭제</button>
+                </div>
+              </form>
+
+              <form method="post" id="detailDeleteForm" class="d-none">
+                {% csrf_token %}
+              </form>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{% comment %} 정책 전체 수정 모달 {% endcomment %}
+<div class="pm-backdrop" id="editModalBackdrop">
+  <div class="pm-modal">
+    <div class="pm-head">
+      <h5 class="pm-title">정책 수정</h5>
+      <button type="button" class="pm-close-x" id="editModalCloseX">×</button>
+    </div>
+
+    <form id="editModalForm">
+      <div class="pm-body">
+        {% csrf_token %}
+        <div class="pm-help">선택한 정책 정보를 수정합니다.</div>
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-bold">정책 타입</label>
+            <select class="form-select" name="policy_type" id="mPolicyType">
+              <option value="DOMAIN">DOMAIN</option>
+              <option value="REGEX">REGEX</option>
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-bold">정책 적용 여부</label>
+            <select class="form-select" name="is_active" id="mIsActive">
+              <option value="true">적용</option>
+              <option value="false">미적용</option>
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-bold">처리 유형</label>
+            <select class="form-select" name="handling_type" id="mHandlingType">
+              <option value="block">block</option>
+              <option value="log">log</option>
+            </select>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-bold">정책 이름</label>
+            <input type="text" class="form-control" name="policy_name" id="mPolicyName">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-bold">URL/패턴</label>
+            <input type="text" class="form-control" name="content" id="mContent">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-bold">정책 설명</label>
+            <textarea class="form-control" name="description" id="mDescription" rows="5"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="pm-foot">
+        <button type="button" class="btn btn-modal-cancel" id="editModalCancelBtn">취소</button>
+        <button type="submit" class="btn btn-modal-save" id="editModalSaveBtn">수정 저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% comment %} 날짜/시간 선택 패널 {% endcomment %}
+<div class="dt-panel" id="datetimePanel">
+  <div class="dt-panel-head" id="dtPanelTitle">일시 선택</div>
+
+  <input type="date" class="dt-date" id="dtDate">
+
+  <div class="dt-time-row">
+    <select id="dtHour"></select>
+    <div class="dt-colon">:</div>
+    <select id="dtMinute"></select>
+  </div>
+
+  <div class="dt-panel-actions">
+    <div class="dt-panel-actions-left">
+      <button type="button" class="btn-dt" id="dtNowBtn">지금</button>
+      <button type="button" class="btn-dt" id="dtClearBtn">초기화</button>
+    </div>
+    <div class="dt-panel-actions-right">
+      <button type="button" class="btn-dt" id="dtCancelBtn">취소</button>
+      <button type="button" class="btn-dt btn-dt-apply" id="dtApplyBtn">적용</button>
+    </div>
+  </div>
+</div>
+
+{% comment %}
+페이지 동작 스크립트
+- 날짜 선택 패널 제어
+- 목록 partial 갱신
+- 상세 패널 열기/닫기
+- 수정 모달 처리
+- 삭제 처리
+{% endcomment %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const listArea = document.getElementById("listArea");
+  const filterForm = document.getElementById("filterForm");
+
+  const tableCol = document.getElementById("tableCol");
+  const detailCol = document.getElementById("detailCol");
+  const detailCloseBtn = document.getElementById("detailCloseBtn");
+  const detailEditBtn = document.getElementById("detailEditBtn");
+
+  const dPolicyType = document.getElementById("dPolicyType");
+  const dPolicyName = document.getElementById("dPolicyName");
+  const dContent = document.getElementById("dContent");
+  const dCreateBy = document.getElementById("dCreateBy");
+  const dCreateAt = document.getElementById("dCreateAt");
+  const dDescription = document.getElementById("dDescription");
+
+  const dIsActive = document.getElementById("dIsActive");
+  const dHandlingType = document.getElementById("dHandlingType");
+  const updateForm = document.getElementById("detailUpdateForm");
+  const deleteForm = document.getElementById("detailDeleteForm");
+  const detailNext = document.getElementById("detailNext");
+
+  const btnSave = document.getElementById("btnSave");
+  const btnDelete = document.getElementById("btnDelete");
+
+  const editModalBackdrop = document.getElementById("editModalBackdrop");
+  const editModalForm = document.getElementById("editModalForm");
+  const editModalCloseX = document.getElementById("editModalCloseX");
+  const editModalCancelBtn = document.getElementById("editModalCancelBtn");
+  const editModalSaveBtn = document.getElementById("editModalSaveBtn");
+
+  const mPolicyType = document.getElementById("mPolicyType");
+  const mPolicyName = document.getElementById("mPolicyName");
+  const mContent = document.getElementById("mContent");
+  const mDescription = document.getElementById("mDescription");
+  const mIsActive = document.getElementById("mIsActive");
+  const mHandlingType = document.getElementById("mHandlingType");
+
+  const datetimePanel = document.getElementById("datetimePanel");
+  const dtPanelTitle = document.getElementById("dtPanelTitle");
+  const dtDate = document.getElementById("dtDate");
+  const dtHour = document.getElementById("dtHour");
+  const dtMinute = document.getElementById("dtMinute");
+  const dtNowBtn = document.getElementById("dtNowBtn");
+  const dtClearBtn = document.getElementById("dtClearBtn");
+  const dtCancelBtn = document.getElementById("dtCancelBtn");
+  const dtApplyBtn = document.getElementById("dtApplyBtn");
+
+  const startDateValue = document.getElementById("startDateValue");
+  const startDateDisplay = document.getElementById("startDateDisplay");
+  const endDateValue = document.getElementById("endDateValue");
+  const endDateDisplay = document.getElementById("endDateDisplay");
+
+  let selectedPolicyId = null;
+  let selectedPolicyRow = null;
+  let selectedEditUrl = "";
+  let activePicker = null;
+
+  function pad(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDisplay(value) {
+    if (!value) return "";
+    return value.replace("T", " ");
+  }
+
+  function parseValue(value) {
+    if (!value || value.indexOf("T") === -1) {
+      return { date: "", hour: "00", minute: "00" };
+    }
+    const parts = value.split("T");
+    const date = parts[0] || "";
+    const time = parts[1] || "00:00";
+    const t = time.split(":");
+    return {
+      date: date,
+      hour: pad(t[0] || "00"),
+      minute: pad(t[1] || "00"),
+    };
+  }
+
+  function buildValue(date, hour, minute) {
+    if (!date) return "";
+    return `${date}T${pad(hour)}:${pad(minute)}`;
+  }
+
+  function fillTimeOptions() {
+    for (let h = 0; h < 24; h++) {
+      const opt = document.createElement("option");
+      opt.value = pad(h);
+      opt.textContent = pad(h) + "시";
+      dtHour.appendChild(opt);
+    }
+
+    for (let m = 0; m < 60; m += 1) {
+      const opt = document.createElement("option");
+      opt.value = pad(m);
+      opt.textContent = pad(m) + "분";
+      dtMinute.appendChild(opt);
+    }
+  }
+
+  function syncDisplay() {
+    startDateDisplay.value = formatDisplay(startDateValue.value);
+    endDateDisplay.value = formatDisplay(endDateValue.value);
+  }
+
+  function openPicker(type, anchorEl) {
+    activePicker = type;
+    dtPanelTitle.textContent = type === "start" ? "시작 일시 선택" : "종료 일시 선택";
+
+    const rawValue = type === "start" ? startDateValue.value : endDateValue.value;
+    const parsed = parseValue(rawValue);
+
+    dtDate.value = parsed.date;
+    dtHour.value = parsed.hour;
+    dtMinute.value = parsed.minute;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const panelWidth = 280;
+    const left = Math.min(
+      Math.max(16, rect.left + window.scrollX),
+      window.scrollX + window.innerWidth - panelWidth - 16
+    );
+
+    let top = rect.bottom + window.scrollY + 8;
+    const panelHeight = 210;
+    if (top + panelHeight > window.scrollY + window.innerHeight - 12) {
+      top = rect.top + window.scrollY - panelHeight - 8;
+    }
+
+    datetimePanel.style.left = left + "px";
+    datetimePanel.style.top = Math.max(12, top) + "px";
+    datetimePanel.classList.add("show");
+  }
+
+  function closePicker() {
+    datetimePanel.classList.remove("show");
+    activePicker = null;
+  }
+
+  function applyPickerValue(value) {
+    if (!activePicker) return;
+
+    if (activePicker === "start") {
+      startDateValue.value = value;
+    } else {
+      endDateValue.value = value;
+    }
+    syncDisplay();
+    closePicker();
+  }
+
+  fillTimeOptions();
+  syncDisplay();
+
+  startDateDisplay.addEventListener("click", function () {
+    openPicker("start", startDateDisplay);
+  });
+
+  endDateDisplay.addEventListener("click", function () {
+    openPicker("end", endDateDisplay);
+  });
+
+  dtNowBtn.addEventListener("click", function () {
+    const now = new Date();
+    dtDate.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    dtHour.value = pad(now.getHours());
+    dtMinute.value = pad(now.getMinutes());
+  });
+
+  dtClearBtn.addEventListener("click", function () {
+    applyPickerValue("");
+  });
+
+  dtCancelBtn.addEventListener("click", function () {
+    closePicker();
+  });
+
+  dtApplyBtn.addEventListener("click", function () {
+    const value = buildValue(dtDate.value, dtHour.value, dtMinute.value);
+    applyPickerValue(value);
+  });
+
+  document.addEventListener("click", function (e) {
+    if (!datetimePanel.classList.contains("show")) return;
+
+    const clickedInsidePanel = datetimePanel.contains(e.target);
+    const clickedDisplay =
+      e.target === startDateDisplay ||
+      e.target === endDateDisplay;
+
+    if (!clickedInsidePanel && !clickedDisplay) {
+      closePicker();
+    }
+  });
+
+  window.addEventListener("resize", function () {
+    closePicker();
+  });
+
+  window.addEventListener("scroll", function () {
+    closePicker();
+  }, true);
+
+  function buildParams(extra) {
+    const fd = new FormData(filterForm);
+    const params = new URLSearchParams(fd);
+    params.set("partial", "1");
+
+    if (extra) {
+      Object.entries(extra).forEach(([k, v]) => {
+        params.set(k, v);
+      });
+    }
+
+    return params;
+  }
+
+  function clearActive() {
+    listArea.querySelectorAll(".js-row.table-active").forEach((row) => {
+      row.classList.remove("table-active");
+    });
+  }
+
+  function setButtons(enabled) {
+    btnSave.disabled = !enabled;
+    btnDelete.disabled = !enabled;
+    detailEditBtn.disabled = !enabled;
+  }
+
+  function openDetail() {
+    detailCol.classList.remove("d-none");
+    tableCol.classList.remove("col-12");
+    tableCol.classList.add("col-8");
+  }
+
+  function resetDetail() {
+    dPolicyType.textContent = "-";
+    dPolicyName.textContent = "-";
+    dContent.textContent = "-";
+    dCreateBy.textContent = "-";
+    dCreateAt.textContent = "-";
+    dDescription.value = "";
+    dIsActive.value = "true";
+    dHandlingType.value = "block";
+    selectedPolicyId = null;
+    selectedPolicyRow = null;
+    selectedEditUrl = "";
+    updateForm.action = "";
+    deleteForm.action = "";
+    setButtons(false);
+  }
+
+  function closeDetail() {
+    detailCol.classList.add("d-none");
+    tableCol.classList.remove("col-8");
+    tableCol.classList.add("col-12");
+    clearActive();
+    resetDetail();
+  }
+
+  function openModal() {
+    editModalBackdrop.classList.add("show");
+  }
+
+  function closeModal() {
+    editModalBackdrop.classList.remove("show");
+  }
+
+  function fillDetailFromData(data) {
+    dPolicyType.textContent = data.policyType || "-";
+    dPolicyName.textContent = data.policyName || "-";
+    dContent.textContent = data.content || "-";
+    dCreateBy.textContent = data.createBy || "-";
+    dCreateAt.textContent = data.createAt || "-";
+    dDescription.value = data.description || "";
+    dIsActive.value = data.isActive === "true" ? "true" : "false";
+    dHandlingType.value = data.handlingType || "block";
+  }
+
+  function fillModalFromData(data) {
+    mPolicyType.value = data.policyType || "DOMAIN";
+    mPolicyName.value = data.policyName || "";
+    mContent.value = data.content || "";
+    mDescription.value = data.description || "";
+    mIsActive.value = data.isActive === "true" ? "true" : "false";
+    mHandlingType.value = data.handlingType || "block";
+  }
+
+  function updateSelectedRow(item) {
+    if (!selectedPolicyRow) return;
+
+    selectedPolicyRow.dataset.policyType = item.policy_type || "";
+    selectedPolicyRow.dataset.policyName = item.policy_name || "";
+    selectedPolicyRow.dataset.content = item.content || "";
+    selectedPolicyRow.dataset.description = item.description || "";
+    selectedPolicyRow.dataset.isActive = item.is_active ? "true" : "false";
+    selectedPolicyRow.dataset.handlingType = item.handling_type || "";
+    selectedPolicyRow.dataset.createBy = item.create_by || "";
+    selectedPolicyRow.dataset.createAt = item.create_at || "";
+    selectedPolicyRow.dataset.updateUrl = item.update_url || selectedPolicyRow.dataset.updateUrl;
+    selectedPolicyRow.dataset.deleteUrl = item.delete_url || selectedPolicyRow.dataset.deleteUrl;
+
+    const cells = selectedPolicyRow.querySelectorAll("td");
+    if (cells.length >= 7) {
+      cells[0].textContent = item.policy_type || "-";
+      cells[1].textContent = item.policy_name || "-";
+      cells[2].textContent = item.content || "-";
+      cells[3].textContent = item.is_active ? "적용" : "미적용";
+      cells[4].textContent = item.handling_type || "-";
+      cells[5].textContent = item.create_by || "-";
+      cells[6].textContent = item.create_at ? item.create_at.replace(/-/g, "/") : "-";
+    }
+  }
+
+  async function loadPage(page) {
+    const params = buildParams({ page: page || 1 });
+    const url = `${window.location.pathname}?${params.toString()}`;
+
+    const res = await fetch(url, {
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    });
+
+    if (!res.ok) {
+      throw new Error("partial load failed");
+    }
+
+    listArea.innerHTML = await res.text();
+
+    closeDetail();
+
+    params.delete("partial");
+    const fullUrl = `${window.location.pathname}?${params.toString()}`;
+    window.history.replaceState({}, "", fullUrl);
+    detailNext.value = fullUrl;
+  }
+
+  filterForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    loadPage(1).catch(console.error);
+  });
+
+  listArea.addEventListener("click", function (e) {
+    const pageLink = e.target.closest("a[data-page]");
+    if (pageLink) {
+      e.preventDefault();
+      loadPage(pageLink.dataset.page).catch(console.error);
+      return;
+    }
+
+    const row = e.target.closest("tr.js-row");
+    if (!row) return;
+
+    const data = row.dataset;
+
+    openDetail();
+    clearActive();
+    row.classList.add("table-active");
+
+    selectedPolicyId = data.id || null;
+    selectedPolicyRow = row;
+    selectedEditUrl = data.editUrl || "";
+
+    fillDetailFromData(data);
+
+    updateForm.action = data.updateUrl || "";
+    deleteForm.action = data.deleteUrl || "";
+
+    setButtons(true);
+  });
+
+  detailCloseBtn.addEventListener("click", function () {
+    closeDetail();
+  });
+
+  detailEditBtn.addEventListener("click", function () {
+    if (!selectedPolicyRow) return;
+    fillModalFromData(selectedPolicyRow.dataset);
+    openModal();
+  });
+
+  editModalCloseX.addEventListener("click", function () {
+    closeModal();
+  });
+
+  editModalCancelBtn.addEventListener("click", function () {
+    closeModal();
+  });
+
+  editModalBackdrop.addEventListener("click", function (e) {
+    if (e.target === editModalBackdrop) {
+      closeModal();
+    }
+  });
+
+  editModalForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    if (!selectedPolicyId || !selectedEditUrl) {
+      alert("선택된 정책이 없습니다.");
+      return;
+    }
+
+    editModalSaveBtn.disabled = true;
+
+    try {
+      const formData = new FormData(editModalForm);
+
+      const res = await fetch(selectedEditUrl, {
+        method: "POST",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: formData
+      });
+
+      const json = await res.json();
+
+      if (!res.ok || !json.ok) {
+        alert(json.message || "수정 중 오류가 발생했습니다.");
+        return;
+      }
+
+      const item = json.item;
+
+      dPolicyType.textContent = item.policy_type || "-";
+      dPolicyName.textContent = item.policy_name || "-";
+      dContent.textContent = item.content || "-";
+      dCreateBy.textContent = item.create_by || "-";
+      dCreateAt.textContent = item.create_at || "-";
+      dDescription.value = item.description || "";
+      dIsActive.value = item.is_active ? "true" : "false";
+      dHandlingType.value = item.handling_type || "block";
+
+      updateForm.action = item.update_url || "";
+      deleteForm.action = item.delete_url || "";
+      selectedEditUrl = item.update_url || "";
+
+      updateSelectedRow(item);
+      closeModal();
+
+      alert(json.message || "수정되었습니다.");
+    } catch (err) {
+      console.error(err);
+      alert("수정 요청 처리 중 오류가 발생했습니다.");
+    } finally {
+      editModalSaveBtn.disabled = false;
+    }
+  });
+
+  btnDelete.addEventListener("click", function (e) {
+    e.preventDefault();
+
+    if (!selectedPolicyId || !deleteForm.action) {
+      alert("선택된 정책이 없습니다.");
+      return;
+    }
+
+    const ok = confirm("정말 삭제할까요? (삭제된 정책은 삭제 관리에서 복구할 수 있습니다)");
+    if (!ok) return;
+
+    deleteForm.submit();
+  });
+
+  resetDetail();
+});
+</script>
+{% endblock %}

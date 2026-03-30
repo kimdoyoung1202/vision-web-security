@@ -1,0 +1,366 @@
+<!-- templates/ai/ai_log_partial.html -->
+
+<style>
+    .ai-table-topbar{
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        margin-bottom:8px;
+    }
+
+    .ai-sort-group{
+        display:inline-flex;
+        align-items:center;
+        gap:8px;
+        padding:4px;
+        border:1px solid #e7ebf3;
+        border-radius:12px;
+        background:linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+        box-shadow:0 4px 14px rgba(67, 89, 113, 0.05);
+    }
+
+    .ai-sort-btn{
+        height:32px;
+        padding:0 14px;
+        border-radius:9px;
+        border:1px solid transparent;
+        background:transparent;
+        color:#6b7280;
+        font-size:.84rem;
+        font-weight:800;
+        line-height:1;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        text-decoration:none;
+        transition:all .16s ease;
+        white-space:nowrap;
+    }
+
+    .ai-sort-btn:hover{
+        color:#5f63f2;
+        background:#f4f6ff;
+        border-color:#d9defc;
+    }
+
+    .ai-sort-btn.is-active{
+        background:linear-gradient(135deg, #696cff 0%, #5d67f6 100%);
+        color:#fff;
+        border-color:#696cff;
+        box-shadow:0 8px 18px rgba(105,108,255,.18);
+    }
+
+    #aiTable th,
+    #aiTable td{
+        padding-top:8px;
+        padding-bottom:8px;
+        font-size:.92rem;
+        vertical-align:middle;
+    }
+
+    #aiTable thead th{
+        font-weight:900;
+    }
+
+    .ai-pager{
+        margin-top:10px !important;
+        width:100%;
+    }
+
+    .ai-pager-top{
+        margin-bottom:8px;
+    }
+
+    .ai-pager nav{
+        width:100%;
+        display:flex;
+        justify-content:center;
+    }
+
+    .ai-pager .pagination{
+        justify-content:center;
+        gap:4px;
+    }
+
+    .ai-pager .page-item{
+        margin:0;
+    }
+
+    .ai-pager .page-link{
+        min-width:34px;
+        height:34px;
+        padding:0 10px;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        border-radius:8px !important;
+        border:1px solid #e5e7eb;
+        background-color:#fff;
+        color:#6b7280;
+        font-size:.88rem;
+        font-weight:700;
+        line-height:1;
+        box-shadow:none;
+        transition:all .15s ease;
+        text-decoration:none;
+    }
+
+    .ai-pager .page-link:hover{
+        color:#696cff;
+        border-color:#cfd3ff;
+        background-color:#f6f7ff;
+    }
+
+    .ai-pager .page-item.active .page-link{
+        background-color:#696cff;
+        border-color:#696cff;
+        color:#fff;
+    }
+
+    .ai-pager .page-item.disabled .page-link{
+        background-color:#f9fafb;
+        border-color:#eceef2;
+        color:#b5bcc8;
+        pointer-events:none;
+    }
+</style>
+
+<!-- 정렬 버튼 영역 -->
+<div class="ai-table-topbar" id="topbarArea">
+    <div class="ai-sort-group">
+        <a
+            class="ai-sort-btn {% if filters.sort == 'latest' or not filters.sort %}is-active{% endif %}"
+            href="#"
+            data-sort="latest"
+        >
+            최신순
+        </a>
+        <a
+            class="ai-sort-btn {% if filters.sort == 'confidence' %}is-active{% endif %}"
+            href="#"
+            data-sort="confidence"
+        >
+            유해확률순
+        </a>
+    </div>
+</div>
+
+<!-- AI 기록 목록 테이블 -->
+<div class="table-viewport table-responsive text-nowrap">
+    <table class="table table-hover align-middle mb-0" id="aiTable">
+        <thead>
+            <tr>
+                <th style="width:70px;">no</th>
+                <th>도메인</th>
+                <th>AI판단 결과</th>
+                <th class="text-center">판단 확률</th>
+                <th class="text-center">관리자 검토 결과</th>
+                <th class="text-center">정책 타입</th>
+                <th class="text-center">정책 추가 시간</th>
+                <th class="text-center">AI결과 로그 시간</th>
+                <th class="text-center">검토 여부</th>
+                <th class="text-center">작성자</th>
+            </tr>
+        </thead>
+
+        <!-- 목록 행 출력 영역 -->
+        <tbody id="rowsArea">
+            {% for row in page_obj %}
+            <!-- JS에서 선택 시 상세 패널에 사용하는 데이터 행 -->
+            <tr class="js-row" style="cursor:pointer;"
+                data-id="{{ row.id }}"
+                data-domain="{{ row.domain|default:'' }}"
+                data-request-url="{{ row.request_url|default:'' }}"
+                data-confidence="{{ row.confidence_score|default:'' }}"
+                data-is-checked="{% if row.is_checked %}true{% else %}false{% endif %}"
+                data-checked-result="{{ row.checked_result|default:'' }}"
+                data-policy-type="{{ row.policy_type|default:'' }}"
+                data-applied-at="{% if row.applied_at %}{{ row.applied_at|date:'Y-m-d H:i' }}{% endif %}"
+                data-last-seen="{% if row.last_seen %}{{ row.last_seen|date:'Y-m-d H:i' }}{% endif %}"
+                data-admin="{{ row.admin|default:'' }}"
+                data-ai-result="{% if row.confidence_score is not None %}{% if row.confidence_score >= 50 %}Harmful{% else %}Not harm{% endif %}{% else %}-{% endif %}"
+                data-hit-count="{{ row.hit_count|default:1 }}"
+            >
+                <td class="fw-semibold">
+                    {{ page_obj.start_index|add:forloop.counter0 }}
+                </td>
+
+                <td class="cell-truncate-sm domain-cell">
+                    {{ row.domain|default:"-" }}
+                    {% if row.hit_count|default:0 > 1 %}
+                    <span class="dup-badge">
+                        {{ row.hit_count }}건
+                    </span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if row.confidence_score is not None %}
+                        {% if row.confidence_score >= 50 %}
+                            Harmful
+                        {% else %}
+                            Not harm
+                        {% endif %}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+
+                <td class="text-center">
+                    {% if row.confidence_score is not None %}
+                        {{ row.confidence_score }}%
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+
+                <td class="text-center">
+                    {{ row.checked_result|default:"-" }}
+                </td>
+
+                <td class="text-center">
+                    {{ row.policy_type|default:"-" }}
+                </td>
+
+                <td class="text-center">
+                    {% if row.applied_at %}
+                        {{ row.applied_at|date:"Y/m/d H:i" }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+
+                <td class="text-center">
+                    {% if row.last_seen %}
+                        {{ row.last_seen|date:"Y/m/d H:i" }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+
+                <td class="text-center">
+                    {% if row.is_checked %}
+                        검토됨
+                    {% else %}
+                        미검토
+                    {% endif %}
+                </td>
+
+                <td class="text-center">
+                    {{ row.admin|default:"-" }}
+                </td>
+            </tr>
+            {% empty %}
+            <!-- 조회 결과가 없을 때 표시 -->
+            <tr>
+                <td colspan="10" class="text-center text-muted py-4">
+                    조회 결과가 없습니다.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- 페이지네이션 영역 -->
+<div class="ai-pager" id="pagerArea">
+    <div class="ai-pager-top d-flex justify-content-between align-items-center">
+        <div class="text-muted">
+            총 {{ page_obj.paginator.count }}건 · {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 페이지
+        </div>
+        <div></div>
+    </div>
+
+    <nav aria-label="AI 로그 페이지 이동">
+        <ul class="pagination mb-0">
+
+            <!-- 이전 페이지 버튼 -->
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ page_obj.previous_page_number }}">이전</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">이전</span>
+            </li>
+            {% endif %}
+
+            <!-- 현재 페이지 기준 번호 목록 -->
+            {% with current=page_obj.number total=page_obj.paginator.num_pages %}
+                {% if total <= 1 %}
+                    <li class="page-item active">
+                        <span class="page-link">1</span>
+                    </li>
+                {% elif total <= 5 %}
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if num == current %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                        {% else %}
+                        <li class="page-item">
+                            <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+                {% else %}
+                    {% if current <= 3 %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num <= 5 %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% elif current >= total|add:"-2" %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num >= total|add:"-4" %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num >= current|add:"-2" and num <= current|add:"2" %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- 다음 페이지 버튼 -->
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ page_obj.next_page_number }}">다음</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">다음</span>
+            </li>
+            {% endif %}
+
+        </ul>
+    </nav>
+</div>

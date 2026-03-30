@@ -1,0 +1,210 @@
+<style>
+    #policyTable th,
+    #policyTable td{
+        padding-top: 8px;
+        padding-bottom: 8px;
+        font-size: .92rem;
+    }
+
+    #policyTable thead th{
+        font-weight: 900;
+    }
+
+    .policy-pager{
+        margin-top: 10px !important;
+    }
+
+    .policy-pager-top{
+        margin-bottom: 8px;
+    }
+
+    .policy-pager .pagination{
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .policy-pager .page-item{
+        margin: 0;
+    }
+
+    .policy-pager .page-link{
+        min-width: 34px;
+        height: 34px;
+        padding: 0 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px !important;
+        border: 1px solid #e5e7eb;
+        background-color: #fff;
+        color: #6b7280;
+        font-size: .88rem;
+        font-weight: 700;
+        line-height: 1;
+        box-shadow: none;
+        transition: all .15s ease;
+    }
+
+    .policy-pager .page-link:hover{
+        color: #696cff;
+        border-color: #cfd3ff;
+        background-color: #f6f7ff;
+    }
+
+    .policy-pager .page-item.active .page-link{
+        background-color: #696cff;
+        border-color: #696cff;
+        color: #fff;
+    }
+
+    .policy-pager .page-item.disabled .page-link{
+        background-color: #f9fafb;
+        border-color: #eceef2;
+        color: #b5bcc8;
+    }
+</style>
+
+<div id="tableViewport" class="text-nowrap">
+    <table class="table table-hover align-middle mb-0" id="policyTable">
+        <thead>
+            <tr>
+                <th style="width:110px;">정책 타입</th>
+                <th style="width:220px;">정책 이름</th>
+                <th>정책 URL/패턴</th>
+                <th class="text-center" style="width:90px;">적용</th>
+                <th class="text-center" style="width:110px;">처리 유형</th>
+                <th style="width:120px;">추가자</th>
+                <th style="width:170px;">추가 시간</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for p in page_obj %}
+            <tr class="js-row" style="cursor:pointer;"
+                data-id="{{ p.id }}"
+                data-update-url="{% url 'policy:update' p.id %}"
+                data-delete-url="{% url 'policy:delete' p.id %}"
+                data-edit-url="{% url 'policy:edit_ajax' p.id %}"
+                data-policy-type="{{ p.policy_type|default:'' }}"
+                data-policy-name="{{ p.policy_name|default:''|escape }}"
+                data-content="{{ p.content|default:''|escape }}"
+                data-is-active="{% if p.is_active %}true{% else %}false{% endif %}"
+                data-handling-type="{{ p.handling_type|default:'' }}"
+                data-create-by="{{ p.create_by|default:''|escape }}"
+                data-create-at="{% if p.create_at %}{{ p.create_at|date:'Y-m-d H:i' }}{% endif %}"
+                data-description="{{ p.description|default:''|escape }}">
+                <td>{{ p.policy_type }}</td>
+                <td class="cell-truncate-sm">{{ p.policy_name }}</td>
+                <td class="cell-truncate">{{ p.content }}</td>
+                <td class="text-center">
+                    {% if p.is_active %}적용{% else %}미적용{% endif %}
+                </td>
+                <td class="text-center">{{ p.handling_type|default:"-" }}</td>
+                <td>{{ p.create_by|default:"-" }}</td>
+                <td>
+                    {% if p.create_at %}{{ p.create_at|date:"Y/m/d H:i" }}{% else %}-{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center text-muted py-3">조회 결과가 없습니다.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="policy-pager">
+    <div class="policy-pager-top d-flex justify-content-between align-items-center">
+        <div class="text-muted">
+            총 {{ page_obj.paginator.count }}건 · {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 페이지
+        </div>
+        <div></div>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="d-flex justify-content-center">
+        <ul class="pagination mb-0">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ page_obj.previous_page_number }}">이전</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">이전</span>
+            </li>
+            {% endif %}
+
+            {% with current=page_obj.number total=page_obj.paginator.num_pages %}
+                {% if total <= 5 %}
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if num == current %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                        {% else %}
+                        <li class="page-item">
+                            <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+                {% else %}
+                    {% if current <= 3 %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num <= 5 %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% elif current >= total|add:"-2" %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num >= total|add:"-4" %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num >= current|add:"-2" and num <= current|add:"2" %}
+                                {% if num == current %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="#" data-page="{{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                {% endif %}
+            {% endwith %}
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ page_obj.next_page_number }}">다음</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">다음</span>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
